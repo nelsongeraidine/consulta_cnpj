@@ -84,6 +84,21 @@ function formatDateValue(v) {
   return `${d}/${m}/${y}`;
 }
 
+// Valida os dígitos verificadores do CNPJ (mod 11) — evita bater na API com
+// um número de 14 dígitos bem-formado mas inválido (typo comum do usuário).
+function isValidCNPJ(digits) {
+  if (digits.length !== 14 || /^(\d)\1{13}$/.test(digits)) return false;
+  const nums = digits.split("").map(Number);
+  const calcDigit = (base, weights) => {
+    const sum = base.reduce((acc, d, i) => acc + d * weights[i], 0);
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  const d1 = calcDigit(nums.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const d2 = calcDigit(nums.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return nums[12] === d1 && nums[13] === d2;
+}
+
 function isCapitalKey(key) {
   return /capital/i.test(key);
 }
@@ -92,6 +107,28 @@ function formatCurrencyBRL(n) {
   const num = Number(n);
   if (Number.isNaN(num)) return String(n);
   return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+// Calcula "há quanto tempo" a partir da data de início de atividade — um
+// detalhe que ninguém pediu explicitamente, mas que a API já entrega os
+// dados pra responder; o dossiê interpreta, não só lista.
+function formatCompanyAge(dateStr) {
+  if (!isISODateString(dateStr)) return null;
+  const start = new Date(dateStr.slice(0, 10));
+  const now = new Date();
+  if (Number.isNaN(start.getTime()) || start > now) return null;
+  let years = now.getFullYear() - start.getFullYear();
+  let months = now.getMonth() - start.getMonth();
+  if (now.getDate() < start.getDate()) months -= 1;
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+  if (years === 0 && months === 0) return "Aberta este mês";
+  const parts = [];
+  if (years > 0) parts.push(`${years} ano${years > 1 ? "s" : ""}`);
+  if (months > 0) parts.push(`${months} ${months > 1 ? "meses" : "mês"}`);
+  return `Aberta há ${parts.join(" e ")}`;
 }
 
 function labelize(key) {
@@ -159,7 +196,7 @@ function countLeaves(node) {
 function DynamicValue({ k, value, depth = 0 }) {
   if (Array.isArray(value)) {
     if (value.length === 0) {
-      return <span className="text-lavender/35 italic text-sm">Nenhum registro</span>;
+      return <span className="text-lavender/50 italic text-sm">Nenhum registro</span>;
     }
     const allPrimitive = value.every((v) => v === null || typeof v !== "object");
     if (allPrimitive) {
@@ -208,7 +245,7 @@ function DynamicValue({ k, value, depth = 0 }) {
         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
           f.badge === "ok"
             ? "bg-violet-mid/15 text-violet-light border border-violet-mid/40"
-            : "bg-surface text-lavender/45 border border-support/15"
+            : "bg-surface text-lavender/55 border border-support/15"
         }`}
       >
         {f.text}
@@ -217,7 +254,7 @@ function DynamicValue({ k, value, depth = 0 }) {
   }
   return (
     <span
-      className={`text-sm break-words ${f.muted ? "text-lavender/35 italic" : "text-lavender/90"} ${
+      className={`text-sm break-words ${f.muted ? "text-lavender/50 italic" : "text-lavender/90"} ${
         f.mono ? "font-mono" : ""
       }`}
     >
@@ -229,14 +266,17 @@ function DynamicValue({ k, value, depth = 0 }) {
 function DynamicObject({ obj, depth = 0 }) {
   const entries = Object.entries(obj || {});
   if (entries.length === 0) {
-    return <span className="text-lavender/35 italic text-sm">Objeto vazio</span>;
+    return <span className="text-lavender/50 italic text-sm">Objeto vazio</span>;
   }
   return (
-    <dl className="grid gap-x-4 gap-y-2" style={{ gridTemplateColumns: "minmax(140px, auto) 1fr" }}>
+    // Colunas fixas (label + valor) causavam overflow horizontal e valores
+    // quebrando letra por letra em nesting profundo em telas estreitas —
+    // por isso empilha (1 coluna) até sm e só vira 2 colunas em telas largas.
+    <dl className="grid grid-cols-1 sm:grid-cols-[minmax(140px,auto)_1fr] gap-x-4 gap-y-1 sm:gap-y-2">
       {entries.map(([k, v]) => (
         <React.Fragment key={k}>
-          <dt className="text-xs font-mono text-lavender/55 pt-0.5 self-start">{labelize(k)}</dt>
-          <dd className="min-w-0">
+          <dt className="text-xs font-mono text-lavender/55 pt-0.5 sm:self-start">{labelize(k)}</dt>
+          <dd className="min-w-0 mb-2 sm:mb-0">
             <DynamicValue k={k} value={v} depth={depth} />
           </dd>
         </React.Fragment>
@@ -249,11 +289,11 @@ function DynamicObject({ obj, depth = 0 }) {
 function SummaryField({ label, value, mono }) {
   return (
     <div className="min-w-0">
-      <div className="text-[10px] uppercase tracking-wider text-lavender/45 font-mono mb-0.5">
+      <div className="text-[10px] uppercase tracking-wider text-lavender/55 font-mono mb-0.5">
         {label}
       </div>
       <div className={`text-sm text-lavender break-words ${mono ? "font-mono" : ""}`}>
-        {value || <span className="text-lavender/30 italic">—</span>}
+        {value || <span className="text-lavender/50 italic">—</span>}
       </div>
     </div>
   );
@@ -277,6 +317,7 @@ function buildSummary(data) {
     cnpj: cnpjRaw ? formatCNPJValue(cnpjRaw) : null,
     razaoSocial: data?.razao_social,
     fantasia: est.nome_fantasia || data?.nome_fantasia,
+    idade: formatCompanyAge(est.data_inicio_atividade),
     situacao,
     cnae: est.atividade_principal?.descricao,
     endereco: endereco || null,
@@ -296,6 +337,10 @@ export default function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Só oferece "Tentar novamente" quando repetir a mesma busca pode dar
+  // certo (rede instável, rate limit) — nunca em CNPJ inválido/inexistente,
+  // onde tentar de novo é ruído, não ajuda.
+  const [errorRetryable, setErrorRetryable] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
   const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useState(() => {
@@ -322,31 +367,43 @@ export default function App() {
   const handleConsultar = useCallback(async () => {
     if (!isValidLength) {
       setError("Informe um CNPJ completo (14 dígitos).");
+      setErrorRetryable(false);
+      return;
+    }
+    if (!isValidCNPJ(digits)) {
+      setError("CNPJ inválido — confira os dígitos digitados.");
+      setErrorRetryable(false);
       return;
     }
     setLoading(true);
     setError(null);
+    setErrorRetryable(false);
     setData(null);
     setShowRaw(false);
     try {
       const res = await fetch(`https://publica.cnpj.ws/cnpj/${digits}`);
       if (res.status === 429) {
-        throw new Error("Limite da API pública atingido (3 consultas por minuto). Aguarde um instante e tente novamente.");
+        throw Object.assign(
+          new Error("Limite da API pública atingido (3 consultas por minuto). Aguarde um instante e tente novamente."),
+          { retryable: true }
+        );
       }
       if (res.status === 404) {
-        throw new Error("CNPJ não encontrado na base da Receita Federal.");
+        throw Object.assign(new Error("CNPJ não encontrado na base da Receita Federal."), { retryable: false });
       }
       if (!res.ok) {
-        throw new Error(`A API retornou um erro (HTTP ${res.status}).`);
+        throw Object.assign(new Error(`A API retornou um erro (HTTP ${res.status}).`), { retryable: true });
       }
       const json = await res.json();
       setData(json);
     } catch (err) {
-      setError(
-        err instanceof TypeError
-          ? "Não foi possível conectar à API pública. Verifique sua conexão ou tente novamente."
-          : err.message
-      );
+      if (err instanceof TypeError) {
+        setError("Não foi possível conectar à API pública. Verifique sua conexão ou tente novamente.");
+        setErrorRetryable(true);
+      } else {
+        setError(err.message);
+        setErrorRetryable(Boolean(err.retryable));
+      }
     } finally {
       setLoading(false);
     }
@@ -367,6 +424,7 @@ export default function App() {
     setCnpjInput("");
     setData(null);
     setError(null);
+    setErrorRetryable(false);
     setShowRaw(false);
     setCopied(false);
   };
@@ -391,11 +449,17 @@ export default function App() {
             </div>
             <button
               onClick={toggleTheme}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 text-xs font-medium text-lavender/70 transition shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 hover:-translate-y-0.5 active:scale-95 text-xs font-medium text-lavender/70 transition shrink-0"
               aria-label={theme === "violet" ? "Mudar para o tema clássico" : "Mudar para o tema atual"}
               title={theme === "violet" ? "Mudar para o tema clássico" : "Mudar para o tema atual"}
             >
-              <IconMoon className="w-3.5 h-3.5" />
+              {/* Gira ao trocar de paleta — o gesto embutido no próprio
+                  ícone é o que sinaliza "alternância", não só a cor do rótulo. */}
+              <IconMoon
+                className={`w-3.5 h-3.5 transition-transform duration-300 ${
+                  theme === "classic" ? "rotate-180" : "rotate-0"
+                }`}
+              />
               {theme === "violet" ? "Clássico" : "Atual"}
             </button>
           </div>
@@ -424,7 +488,7 @@ export default function App() {
             <button
               onClick={handleConsultar}
               disabled={loading || !isValidLength}
-              className="btn-cta px-6 py-2.5 rounded-full font-semibold text-sm disabled:bg-surface disabled:text-lavender/30 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
+              className="btn-cta px-6 py-2.5 rounded-full font-semibold text-sm disabled:bg-surface disabled:text-lavender/50 disabled:cursor-not-allowed transition enabled:active:scale-[0.97] flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -439,7 +503,7 @@ export default function App() {
               <button
                 onClick={handleClear}
                 title="Limpar busca e resultado"
-                className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-ink border border-support/25 hover:bg-support/10 text-sm font-medium text-lavender/70 transition"
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-ink border border-support/25 hover:bg-support/10 hover:-translate-y-0.5 active:scale-95 text-sm font-medium text-lavender/70 transition"
               >
                 <IconTrash className="w-3.5 h-3.5" />
                 Limpar
@@ -450,25 +514,65 @@ export default function App() {
 
         {/* Erro */}
         {error && (
-          <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 flex items-start gap-2.5">
+          <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 flex items-start gap-2.5 animate-rise-in">
             <IconAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <p className="text-sm text-rose-300">{error}</p>
+            <div className="min-w-0">
+              <p className="text-sm text-rose-300">{error}</p>
+              {errorRetryable && (
+                <button
+                  onClick={handleConsultar}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 hover:-translate-y-0.5 active:scale-95 text-xs font-medium text-rose-300 transition"
+                >
+                  Tentar novamente
+                </button>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Loading skeleton */}
+        {/* Loading skeleton — espelha a forma real do resultado (resumo +
+            badge + grade de campos, barra de ações, dados completos) em vez
+            de duas barras genéricas: a espera já mostra o que está vindo. */}
         {loading && (
-          <div className="space-y-3 animate-pulse">
-            <div className="h-24 rounded-2xl bg-surface/70 border border-support/10" />
-            <div className="h-40 rounded-2xl bg-surface/70 border border-support/10" />
+          <div className="space-y-4 animate-pulse" aria-hidden="true">
+            <div className="rounded-2xl border border-support/15 bg-surface p-6">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="space-y-2">
+                  <div className="h-5 w-48 rounded bg-support/15" />
+                  <div className="h-3 w-32 rounded bg-support/10" />
+                </div>
+                <div className="h-6 w-16 rounded-full bg-support/15 shrink-0" />
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 pt-4 border-t border-support/15">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <div className="h-2 w-14 rounded bg-support/10" />
+                    <div className="h-3 w-20 rounded bg-support/15" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="h-11 rounded-2xl bg-surface/70 border border-support/10" />
+            <div className="rounded-2xl border border-support/15 bg-surface p-6 space-y-3">
+              <div className="h-3 w-40 rounded bg-support/10" />
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex gap-4">
+                  <div className="h-3 w-24 rounded bg-support/10 shrink-0" />
+                  <div className="h-3 flex-1 rounded bg-support/15" />
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
         {/* Resultado */}
         {data && !loading && (
-          <div className="space-y-4 animate-rise-in">
+          // Cascata curta (0/60/120ms) na entrada dos três blocos — ecoa a
+          // própria hierarquia do app: resumo curado primeiro, depois ações,
+          // depois o dado completo. Nunca reinterpretar como lista genérica.
+          <div className="space-y-4">
             {/* Card resumo */}
-            <div className="rounded-2xl border border-support/15 bg-surface p-6">
+            <div className="rounded-2xl border border-support/15 bg-surface p-6 animate-rise-in">
               <div className="flex items-start justify-between gap-3 mb-4">
                 <div>
                   <h2 className="text-lg font-medium text-lavender leading-tight text-balance">
@@ -476,6 +580,9 @@ export default function App() {
                   </h2>
                   {summary.fantasia && (
                     <p className="text-sm text-lavender/60 mt-0.5">{summary.fantasia}</p>
+                  )}
+                  {summary.idade && (
+                    <p className="text-xs text-support/70 font-mono mt-1">{summary.idade}</p>
                   )}
                 </div>
                 {summary.situacao && (
@@ -507,7 +614,7 @@ export default function App() {
             </div>
 
             {/* Barra de ações / contador */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-support/15 bg-surface px-4 py-3 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-support/15 bg-surface px-4 py-3 print:hidden animate-rise-in [animation-delay:60ms]">
               <div className="text-xs font-mono text-lavender/60">
                 <span className="text-support font-semibold">{stats.filled}</span>
                 <span> / {stats.total} campos preenchidos</span>
@@ -515,10 +622,10 @@ export default function App() {
               <div className="flex gap-2">
                 <button
                   onClick={handleCopy}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 text-xs font-medium transition"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 hover:-translate-y-0.5 active:scale-95 text-xs font-medium transition"
                 >
                   {copied ? (
-                    <IconCheck className="w-3.5 h-3.5 text-support" />
+                    <IconCheck className="w-3.5 h-3.5 text-support animate-pop-in" />
                   ) : (
                     <IconCopy className="w-3.5 h-3.5" />
                   )}
@@ -526,14 +633,14 @@ export default function App() {
                 </button>
                 <button
                   onClick={() => setShowRaw((s) => !s)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 text-xs font-medium transition"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 hover:-translate-y-0.5 active:scale-95 text-xs font-medium transition"
                 >
                   <IconCode className="w-3.5 h-3.5" />
                   {showRaw ? "Ocultar JSON" : "Ver JSON bruto"}
                 </button>
                 <button
                   onClick={handleExportPdf}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 text-xs font-medium transition"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 hover:-translate-y-0.5 active:scale-95 text-xs font-medium transition"
                 >
                   <IconFilePdf className="w-3.5 h-3.5" />
                   Exportar PDF
@@ -541,16 +648,16 @@ export default function App() {
               </div>
             </div>
 
-            {/* JSON bruto */}
+            {/* JSON bruto — revelado sob demanda, ganha a mesma entrada de fade */}
             {showRaw && (
-              <pre className="rounded-2xl border border-support/15 bg-ink p-4 text-xs font-mono text-violet-light overflow-x-auto max-h-96 overflow-y-auto print:hidden">
+              <pre className="rounded-2xl border border-support/15 bg-ink p-4 text-xs font-mono text-violet-light overflow-x-auto max-h-96 overflow-y-auto print:hidden animate-rise-in">
                 {JSON.stringify(data, null, 2)}
               </pre>
             )}
 
             {/* Seção dinâmica: todos os campos */}
-            <div className="rounded-2xl border border-support/15 bg-surface p-6">
-              <h3 className="text-xs uppercase tracking-widest text-lavender/45 font-mono mb-4">
+            <div className="rounded-2xl border border-support/15 bg-surface p-6 animate-rise-in [animation-delay:120ms]">
+              <h3 className="text-xs uppercase tracking-widest text-lavender/55 font-mono mb-4">
                 Todos os dados retornados
               </h3>
               <DynamicObject obj={data} />
@@ -560,7 +667,7 @@ export default function App() {
 
         {/* Estado vazio inicial */}
         {!data && !loading && !error && (
-          <div className="text-center py-16 text-lavender/30">
+          <div className="text-center py-16 text-lavender/50">
             <IconSearch className="w-8 h-8 mx-auto mb-3 opacity-40" />
             <p className="text-sm">Informe um CNPJ para começar a consulta.</p>
           </div>

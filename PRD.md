@@ -1,6 +1,6 @@
 # PRD — Consulta de CNPJ
 
-Data de Atualização: 30-07-2026_Versão 1.02
+Data de Atualização: 17-08-2026_Versão 1.06
 
 ## Problema
 
@@ -37,14 +37,22 @@ usuários.
   usuário digita.
 - Botão "Consultar" habilitado só com os 14 dígitos completos; também
   dispara com Enter.
+- Validação do dígito verificador do CNPJ (mod 11) antes de chamar a API —
+  CNPJ bem-formado mas inválido mostra "CNPJ inválido — confira os dígitos
+  digitados" sem round-trip de rede.
 - Busca em `GET https://publica.cnpj.ws/cnpj/{cnpj}` (API pública, sem
   autenticação, sem chave, sem backend próprio).
-- Estados de UI: carregando (skeleton), erro (com mensagens específicas para
-  429/limite de taxa, 404/não encontrado, outros erros HTTP e falha de
-  rede), vazio (antes da primeira busca), e resultado.
-- Card de resumo com: CNPJ, razão social, nome fantasia, situação cadastral
-  (com destaque visual se ativa/inativa), CNAE principal, cidade/UF,
-  endereço, CEP, telefone, e-mail, quantidade de inscrições estaduais.
+- Estados de UI: carregando (skeleton que espelha a forma real do
+  resultado — resumo, badge, grade de campos, barra de ações, dados
+  completos), erro (com mensagens específicas para 429/limite de taxa,
+  404/não encontrado, outros erros HTTP e falha de rede — erros
+  potencialmente transitórios mostram botão "Tentar novamente"), vazio
+  (antes da primeira busca), e resultado.
+- Card de resumo com: CNPJ, razão social, nome fantasia, tempo de atividade
+  ("Aberta há X anos e Y meses", calculado a partir da data de início),
+  situação cadastral (com destaque visual se ativa/inativa), CNAE
+  principal, cidade/UF, endereço, CEP, telefone, e-mail, quantidade de
+  inscrições estaduais.
 - Formatação automática por tipo/nome de campo, aplicada a qualquer campo
   presente no JSON (não só aos do resumo):
   - Qualquer campo com "cnpj" no nome e 14 dígitos → `00.000.000/0000-00`.
@@ -73,6 +81,10 @@ usuários.
   (`window.print()`) com um layout ajustado — sem barra de busca, sem
   botões, cores preto-sobre-branco — para o usuário salvar como PDF. Não
   usa biblioteca externa.
+- Microinterações sutis: entrada em cascata dos blocos do resultado,
+  feedback de hover/press nos botões, ícone de tema girando ao alternar
+  paleta, confirmação animada ao copiar o JSON. Tudo via `transform`/
+  opacidade, com fallback completo para `prefers-reduced-motion`.
 
 ### Fora do escopo (por decisão, não por esquecimento)
 
@@ -99,7 +111,8 @@ usuários.
 ## Limites conhecidos
 
 - A API pública `cnpj.ws` tem limite de taxa (a UI já trata o erro 429 com
-  mensagem específica, mas não há retry automático nem fila).
+  mensagem específica e botão "Tentar novamente"; não há retry automático
+  nem fila).
 - Chamadas à API não funcionam dentro do preview de Artifact do Claude (CSP
   do sandbox bloqueia fetch para domínios externos) — por isso existe uma
   réplica separada com dado de exemplo só para essa visualização (ver

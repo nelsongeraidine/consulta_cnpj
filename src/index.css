@@ -58,6 +58,11 @@
   .animate-rise-in {
     animation: rise-in 0.4s ease-out both;
   }
+  /* Confirmação pontual (ex: ícone de check ao copiar) — nunca um loop,
+     só um "pop" de reconhecimento no instante da ação. */
+  .animate-pop-in {
+    animation: pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
 }
 
 @keyframes rise-in {
@@ -71,12 +76,29 @@
   }
 }
 
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise-in {
+  .animate-rise-in,
+  .animate-pop-in {
     animation: none;
   }
   .btn-cta {
     transition: none;
+  }
+  /* Remove só o deslocamento espacial do hover (lift); a mudança de cor
+     de fundo já existente continua servindo de feedback sem movimento. */
+  button:hover {
+    transform: none !important;
   }
 }
 
@@ -85,14 +107,18 @@
    legibilidade no papel, independente de qual tema estava ativo na tela.
    Elementos marcados com print:hidden (Tailwind) somem nesse momento. */
 @media print {
+  /* Sistema é flat (sem sombra): a única pista de profundidade vem da
+     diferença entre fundo e superfície. Se as duas viram branco puro, os
+     cards do PDF ficam indistinguíveis — por isso surface fica cinza-claro
+     e support mais escuro, pra bordas continuarem visíveis no papel. */
   [data-theme] {
     --c-bg-rgb: 255, 255, 255;
-    --c-surface-rgb: 255, 255, 255;
+    --c-surface-rgb: 246, 246, 248;
     --c-text-rgb: 20, 20, 20;
-    --c-support-rgb: 90, 90, 90;
-    --c-accent1-rgb: 90, 90, 90;
-    --c-accent2-rgb: 90, 90, 90;
-    --c-accent3-rgb: 90, 90, 90;
+    --c-support-rgb: 60, 60, 60;
+    --c-accent1-rgb: 70, 70, 70;
+    --c-accent2-rgb: 70, 70, 70;
+    --c-accent3-rgb: 70, 70, 70;
   }
   .animate-rise-in {
     animation: none;
