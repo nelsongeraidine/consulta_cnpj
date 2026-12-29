@@ -1,6 +1,6 @@
 # PRD — Consulta de CNPJ
 
-Data de Atualização: 29-12-2026_Versão 1.07
+Data de Atualização: 29-12-2026_Versão 1.08
 
 ## Problema
 
@@ -54,8 +54,12 @@ usuários.
   ("Aberta há X anos e Y meses" se ativa; "Baixada em DD/MM/AAAA" ou
   "Inapta desde DD/MM/AAAA" nas demais situações),
   situação cadastral (com destaque visual se ativa/inativa), CNAE
-  principal, cidade/UF, endereço, CEP, telefone, e-mail, quantidade de
-  inscrições estaduais.
+  principal com código, porte, Simples Nacional/MEI ("—" quando a API não
+  informa), endereço com complemento, bairro, cidade/UF, CEP, telefone,
+  e-mail, quantidade de inscrições estaduais. O capital social fica fora do
+  resumo de propósito: a API devolve valores errados para algumas empresas
+  (Banco do Brasil veio 100 vezes maior em 29-12-2026). Ele continua em
+  "Todos os dados retornados".
 - Formatação automática por tipo/nome de campo, aplicada a qualquer campo
   presente no JSON (não só aos do resumo):
   - Qualquer campo com "cnpj" no nome e formato de CNPJ → `00.000.000/0000-00`.
@@ -126,9 +130,8 @@ usuários.
   ser vista nas ferramentas de desenvolvedor, e um CPF escrito dentro de
   outro campo (ex.: razão social de MEI) não é mascarado.
 - Chamadas à API não funcionam dentro do preview de Artifact do Claude (CSP
-  do sandbox bloqueia fetch para domínios externos) — por isso existe uma
-  réplica separada com dado de exemplo só para essa visualização (ver
-  `CLAUDE.md`).
+  do sandbox bloqueia fetch para domínios externos). Para visualizar
+  ali, é preciso usar dado de exemplo, mantido fora do projeto.
 
 ## Próximos passos (não implementados, ideias em aberto)
 

@@ -1,8 +1,11 @@
 import React, { useState, useMemo, useCallback, useRef } from "react";
 import {
   cleanCNPJ,
+  formatAddress,
+  formatCNAE,
   formatCNPJValue,
   formatDateValue,
+  formatSimples,
   formatStatusPeriod,
   isActiveStatus,
   isCNPJLike,
@@ -231,9 +234,9 @@ function DynamicObject({ obj, depth = 0 }) {
 }
 
 // ───────────────────────── Card de resumo curado ─────────────────────────
-function SummaryField({ label, value, mono }) {
+function SummaryField({ label, value, mono, wide }) {
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${wide ? "col-span-2" : ""}`}>
       <div className="text-[10px] uppercase tracking-wider text-lavender/55 font-mono mb-0.5">
         {label}
       </div>
@@ -252,9 +255,6 @@ function buildSummary(data) {
   const ddd1 = est.ddd1;
   const tel1 = est.telefone1;
   const telefone = ddd1 && tel1 ? `(${ddd1}) ${tel1}` : tel1 || null;
-  const endereco = [est.tipo_logradouro, est.logradouro, est.numero]
-    .filter(Boolean)
-    .join(" ");
   const inscricoes = est.inscricoes_estaduais || data?.inscricoes_estaduais || [];
   const situacao = est.situacao_cadastral || data?.situacao_cadastral;
 
@@ -264,8 +264,11 @@ function buildSummary(data) {
     fantasia: est.nome_fantasia || data?.nome_fantasia,
     periodo: formatStatusPeriod(est, situacao),
     situacao,
-    cnae: est.atividade_principal?.descricao,
-    endereco: endereco || null,
+    cnae: formatCNAE(est.atividade_principal),
+    porte: data?.porte?.descricao,
+    simples: formatSimples(data?.simples),
+    endereco: formatAddress(est),
+    bairro: est.bairro,
     cidadeUf: cidade && uf ? `${cidade}/${uf}` : cidade || uf || null,
     cep: est.cep ? formatCEP(est.cep) : null,
     telefone,
@@ -485,6 +488,8 @@ export default function App() {
                 onChange={handleInput}
                 onKeyDown={handleKeyDown}
                 placeholder="00.000.000/0000-00"
+                id="cnpj"
+                name="cnpj"
                 aria-label="CNPJ"
                 autoCapitalize="characters"
                 autoComplete="off"
@@ -551,7 +556,7 @@ export default function App() {
                 <div className="h-6 w-16 rounded-full bg-support/15 shrink-0" />
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 pt-4 border-t border-support/15">
-                {Array.from({ length: 8 }).map((_, i) => (
+                {Array.from({ length: 12 }).map((_, i) => (
                   <div key={i} className="space-y-1.5">
                     <div className="h-2 w-14 rounded bg-support/10" />
                     <div className="h-3 w-20 rounded bg-support/15" />
@@ -608,8 +613,11 @@ export default function App() {
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 pt-4 border-t border-support/15">
                 <SummaryField label="CNPJ" value={summary.cnpj} mono />
                 <SummaryField label="CNAE" value={summary.cnae} />
+                <SummaryField label="Porte" value={summary.porte} />
+                <SummaryField label="Simples Nacional" value={summary.simples} />
+                <SummaryField label="Endereço" value={summary.endereco} wide />
+                <SummaryField label="Bairro" value={summary.bairro} />
                 <SummaryField label="Cidade/UF" value={summary.cidadeUf} />
-                <SummaryField label="Endereço" value={summary.endereco} />
                 <SummaryField label="CEP" value={summary.cep} mono />
                 <SummaryField label="Telefone" value={summary.telefone} mono />
                 <SummaryField label="E-mail" value={summary.email} />

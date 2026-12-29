@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Data de Atualização: 29-12-2026_Versão 1.07
+Data de Atualização: 29-12-2026_Versão 1.08
 
 ## Visão geral
 
