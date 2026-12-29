@@ -109,6 +109,33 @@ export function formatCompanyAge(dateStr, now = new Date()) {
   return `Aberta há ${parts.join(" e ")}`;
 }
 
+export function formatCNAE(atividade) {
+  return [atividade?.subclasse, atividade?.descricao].filter(Boolean).join(" · ") || null;
+}
+
+export function formatAddress(est) {
+  const rua = [est.tipo_logradouro, est.logradouro].filter(Boolean).join(" ");
+  // A Receita preenche o complemento com colunas de espaços ("BLOCO D      LOJA 80").
+  return (
+    [rua, est.numero, est.complemento]
+      .map((part) => String(part ?? "").replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join(", ") || null
+  );
+}
+
+// Sem registro no Simples a API manda null, e isso não é o mesmo que "Não":
+// afirmar "Não optante" sem o dado seria inventar a resposta.
+export function formatSimples(simples) {
+  const flag = simples?.simples;
+  if (!flag) return null;
+  if (!/^sim$/i.test(flag)) return "Não optante";
+  const label = /^sim$/i.test(simples.mei ?? "") ? "Optante (MEI)" : "Optante";
+  return isISODateString(simples.data_opcao_simples)
+    ? `${label} desde ${formatDateValue(simples.data_opcao_simples)}`
+    : label;
+}
+
 // "Aberta há X anos" só é verdade para empresa ativa. Nas demais situações,
 // o que importa é desde quando ela está assim.
 export function formatStatusPeriod(est, situacao, now = new Date()) {

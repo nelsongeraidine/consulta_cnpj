@@ -5,8 +5,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   cleanCNPJ,
+  formatAddress,
+  formatCNAE,
   formatCNPJValue,
   formatCompanyAge,
+  formatSimples,
   formatStatusPeriod,
   isActiveStatus,
   isCNPJLike,
@@ -87,6 +90,37 @@ test("mascara CPF completo em qualquer nível da resposta", () => {
     telefone: "61912345678",
   });
   assert.deepEqual(input, original);
+});
+
+test("monta CNAE e endereço do resumo", () => {
+  assert.equal(formatCNAE({ subclasse: "6422-1/00", descricao: "Bancos" }), "6422-1/00 · Bancos");
+  assert.equal(formatCNAE({ descricao: "Bancos" }), "Bancos");
+  assert.equal(formatCNAE(null), null);
+  assert.equal(
+    formatAddress({
+      tipo_logradouro: "QUADRA",
+      logradouro: "201",
+      numero: "S/N",
+      complemento: "SETOR SHCN CL        BLOCO D      LOJA  80",
+    }),
+    "QUADRA 201, S/N, SETOR SHCN CL BLOCO D LOJA 80"
+  );
+  assert.equal(
+    formatAddress({ tipo_logradouro: "AVENIDA", logradouro: "REPUBLICA DO CHILE", numero: "65", complemento: null }),
+    "AVENIDA REPUBLICA DO CHILE, 65"
+  );
+  assert.equal(formatAddress({}), null);
+});
+
+test("descreve o Simples Nacional sem inventar resposta", () => {
+  assert.equal(formatSimples(null), null);
+  assert.equal(formatSimples({ simples: null }), null);
+  assert.equal(formatSimples({ simples: "Não", mei: "Não" }), "Não optante");
+  assert.equal(formatSimples({ simples: "Sim", mei: "Não" }), "Optante");
+  assert.equal(
+    formatSimples({ simples: "Sim", mei: "Sim", data_opcao_simples: "2019-08-24" }),
+    "Optante (MEI) desde 24/08/2019"
+  );
 });
 
 test("calcula a idade no fuso local", () => {

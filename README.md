@@ -14,7 +14,7 @@ adicionar no futuro, sem precisar de deploy.
   alfanumérico, em vigor desde 31/07/2026.
 - Card de resumo: razão social, nome fantasia, tempo de atividade ("Aberta
   há X anos e Y meses"), situação cadastral (com destaque visual se
-  ativa/inativa), CNAE, endereço, CEP, telefone, e-mail, inscrições
+  ativa/inativa), CNAE, porte, Simples Nacional, endereço, CEP, telefone, e-mail, inscrições
   estaduais.
 - Formatação automática por tipo/nome de campo — CNPJ, CEP, datas, moeda
   (capital social) e booleanos são reconhecidos e formatados sozinhos, em
