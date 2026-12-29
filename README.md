@@ -70,29 +70,32 @@ npm test
 
 ## Performance
 
-Data de Atualização: 29-12-2026_Versão 1.07
+Data de Atualização: 29-12-2026_Versão 1.08
 
 Medido com Chrome DevTools no build de produção local (`npm run preview`),
 com recarga sem cache. GPU: NVIDIA RTX 4050 Laptop.
 
 | Métrica | Meta | Desktop, sem limitação | Celular, CPU 4x e Slow 4G (3 medições) |
 |---|---|---|---|
-| LCP | até 2,5 s | 0,20 s | 2,15 a 2,22 s |
+| LCP | até 2,5 s | 0,17 s | 1,98 a 2,10 s |
 | CLS | até 0,1 | 0,00 | 0,01 |
-| Maior tarefa | até 200 ms | 63 ms | **286 a 330 ms (fora da meta)** |
-| Bloqueio total | sem meta | 13 ms | 345 a 377 ms |
+| Maior tarefa na carga | até 200 ms | 52 ms | **195 a 250 ms (fora da meta em 2 de 3)** |
+| Bloqueio total na carga | sem meta | 2 ms | 167 a 277 ms |
+| Maior tarefa na primeira consulta, 55 sócios | até 200 ms | não medido | **267 a 318 ms (fora da meta, 4 medições)** |
 
-- **Tarefa fora da meta:** é o primeiro cálculo de layout da página (252 a
-  294 ms com a CPU 4x mais lenta). Trocar as fontes de reserva não mudou o
-  resultado; a causa exata não foi identificada.
-- **Consulta no celular:** resultado com 55 sócios (cerca de 3.500 elementos)
-  gerou tarefa de até 183 ms.
-- **Recurso bloqueante:** só o CSS (5 kB com gzip); cerca de 0,47 s de ganho
+- **Carga:** a maior tarefa é o primeiro cálculo de layout da página (174 a
+  223 ms com a CPU 4x mais lenta). Na 1.07 a tarefa ia de 286 a 330 ms, mas a
+  1.08 não mexeu nisso; a diferença pode ser variação da máquina. A causa
+  exata não foi identificada.
+- **Consulta no celular:** o resultado com 55 sócios tem cerca de 3.500
+  elementos. Repetir a consulta na mesma página gera tarefas de 87 a 254 ms.
+  Não é regressão: a 1.07 publicada, no mesmo teste, deu 84 a 443 ms na
+  primeira consulta. O "até 183 ms" registrado na 1.07 estava subestimado.
+- **Recurso bloqueante:** só o CSS (5 kB com gzip); cerca de 0,5 s de ganho
   estimado no LCP do celular se fosse embutido no HTML.
-- **Console:** nenhum erro; um aviso de campo sem `id` ou `name`, corrigido na
-  versão 1.08.
+- **Console:** nenhum erro ou aviso.
 - **Memória:** sem vazamento em 10 repetições de consultar e limpar (heap de
-  3.476 para 3.533 kB, sem elementos retidos).
+  3.481 para 3.546 kB, sem elementos retidos).
 
 ## Documentação do projeto
 
