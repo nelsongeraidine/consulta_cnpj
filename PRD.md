@@ -64,6 +64,9 @@ usuários.
   - Strings em formato de data ISO (`AAAA-MM-DD...`) → `DD/MM/AAAA`.
   - Booleanos → "Sim"/"Não" com badge colorido.
   - Valores nulos/vazios → "—".
+- CPF completo devolvido pela API é mascarado (`***456789**`) antes de ser
+  exibido, em qualquer campo com "cpf" no nome. Vale para tela, PDF, JSON
+  bruto e cópia, que nesses campos deixam de ser idênticos à resposta da API.
 - Renderização recursiva de qualquer estrutura: objetos aninhados,
   arrays de valores simples (chips), arrays de objetos (cards numerados,
   ex. "Sócios #1", "Sócios #2").
@@ -119,6 +122,9 @@ usuários.
 - A API pública `cnpj.ws` tem limite de taxa (a UI já trata o erro 429 com
   mensagem específica e botão "Tentar novamente"; não há retry automático
   nem fila).
+- A máscara de CPF é aplicada no navegador: a resposta original ainda pode
+  ser vista nas ferramentas de desenvolvedor, e um CPF escrito dentro de
+  outro campo (ex.: razão social de MEI) não é mascarado.
 - Chamadas à API não funcionam dentro do preview de Artifact do Claude (CSP
   do sandbox bloqueia fetch para domínios externos) — por isso existe uma
   réplica separada com dado de exemplo só para essa visualização (ver

@@ -9,6 +9,7 @@ import {
   isISODateString,
   isValidCNPJ,
   maskCNPJ,
+  maskCPFs,
   onlyDigits,
 } from "./cnpj.js";
 
@@ -380,7 +381,8 @@ export default function App() {
       }
       // "Limpar" pode ter cancelado no instante em que a leitura terminou.
       if (controller.signal.aborted) return;
-      setData(json);
+      // Mascara antes de guardar: tela, PDF, JSON bruto e cópia saem todos daqui.
+      setData(maskCPFs(json));
     } catch (err) {
       if (timedOut) {
         setError("A API pública demorou demais para responder. Tente novamente.");

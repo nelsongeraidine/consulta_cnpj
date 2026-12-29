@@ -29,6 +29,8 @@ puras de CNPJ e data em `src/cnpj.js`, separadas para serem testáveis com
   na API, em CNPJ numérico e alfanumérico (em vigor desde 31/07/2026: letras
   nas 12 primeiras posições, valor = ASCII menos 48); evita HTTP 400 exposto ao usuário por CNPJ bem-formado mas
   inválido.
+- `maskCPFs` — mascara CPF completo assim que a resposta chega. Nunca
+  guardar no estado a resposta da API sem passar por ela.
 - `App` — estado, fetch, e o tema (toggle violeta/clássico via
   `data-theme` + variáveis CSS em `src/index.css`, persistido em
   `localStorage`). Erros retryable (rede, 429, HTTP genérico) mostram botão

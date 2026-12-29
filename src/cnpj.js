@@ -59,6 +59,21 @@ export function isValidCNPJ(cnpj) {
   );
 }
 
+// A API costuma mandar o CPF já mascarado, mas às vezes o devolve completo.
+// Percorre a resposta inteira porque o app exibe qualquer campo que vier; usa
+// o mesmo formato da API (***456789**). CNPJ no mesmo campo fica como está.
+export function maskCPFs(node, key = "") {
+  if (Array.isArray(node)) return node.map((item) => maskCPFs(item, key));
+  if (node !== null && typeof node === "object") {
+    return Object.fromEntries(
+      Object.entries(node).map(([k, v]) => [k, maskCPFs(v, k)])
+    );
+  }
+  if (!/cpf/i.test(key) || node === null || node === undefined) return node;
+  const digits = String(node).trim().replace(/[.\-\s]/g, "");
+  return /^\d{11}$/.test(digits) ? `***${digits.slice(3, 9)}**` : node;
+}
+
 export function isISODateString(v) {
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}([ T].*)?$/.test(v);
 }

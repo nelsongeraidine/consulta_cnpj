@@ -12,6 +12,7 @@ import {
   isCNPJLike,
   isValidCNPJ,
   maskCNPJ,
+  maskCPFs,
 } from "./cnpj.js";
 
 test("valida CNPJ numérico e alfanumérico", () => {
@@ -59,6 +60,33 @@ test("formata só valores com cara de CNPJ", () => {
   assert.equal(formatCNPJValue("00000000E08G12"), "00.000.000/E08G-12");
   assert.equal(formatCNPJValue("00000000"), "00000000");
   assert.equal(isCNPJLike("***111222**"), false);
+});
+
+test("mascara CPF completo em qualquer nível da resposta", () => {
+  const input = {
+    razao_social: "EMPRESA 12345678901",
+    socios: [
+      { cpf_cnpj_socio: "12345678901", cpf_representante_legal: null },
+      { cpf_cnpj_socio: "123.456.789-01", dados: { CPF: 12345678901 } },
+      { cpf_cnpj_socio: "***456789**" },
+      { cpf_cnpj_socio: "00000000000191" },
+    ],
+    lista_cpf: ["12345678901"],
+    telefone: "61912345678",
+  };
+  const original = structuredClone(input);
+  assert.deepEqual(maskCPFs(input), {
+    razao_social: "EMPRESA 12345678901",
+    socios: [
+      { cpf_cnpj_socio: "***456789**", cpf_representante_legal: null },
+      { cpf_cnpj_socio: "***456789**", dados: { CPF: "***456789**" } },
+      { cpf_cnpj_socio: "***456789**" },
+      { cpf_cnpj_socio: "00000000000191" },
+    ],
+    lista_cpf: ["***456789**"],
+    telefone: "61912345678",
+  });
+  assert.deepEqual(input, original);
 });
 
 test("calcula a idade no fuso local", () => {
