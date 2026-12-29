@@ -1,0 +1,86 @@
+// Fuso fixo: o bug de data que estes testes cobrem só aparece a oeste de UTC.
+process.env.TZ = "America/Sao_Paulo";
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  cleanCNPJ,
+  formatCNPJValue,
+  formatCompanyAge,
+  formatStatusPeriod,
+  isActiveStatus,
+  isCNPJLike,
+  isValidCNPJ,
+  maskCNPJ,
+} from "./cnpj.js";
+
+test("valida CNPJ numérico e alfanumérico", () => {
+  assert.equal(isValidCNPJ("00000000000191"), true);
+  assert.equal(isValidCNPJ("33000167000101"), true);
+  // Primeiro alfanumérico emitido e exemplo oficial da Receita.
+  assert.equal(isValidCNPJ("00000000E08G12"), true);
+  assert.equal(isValidCNPJ("12ABC34501DE35"), true);
+});
+
+test("recusa dígito errado, repetição, tamanho e letra no verificador", () => {
+  assert.equal(isValidCNPJ("00000000000192"), false);
+  assert.equal(isValidCNPJ("12ABC34501DE36"), false);
+  assert.equal(isValidCNPJ("11111111111111"), false);
+  assert.equal(isValidCNPJ("0000000000019"), false);
+  assert.equal(isValidCNPJ("12ABC34501DEA5"), false);
+});
+
+test("aplica a máscara progressivamente", () => {
+  const steps = {
+    "": "",
+    "12": "12",
+    "12a": "12.A",
+    "12abc3": "12.ABC.3",
+    "12abc3450": "12.ABC.345/0",
+    "12abc34501de3": "12.ABC.345/01DE-3",
+    "12abc34501de35": "12.ABC.345/01DE-35",
+  };
+  for (const [input, expected] of Object.entries(steps)) {
+    assert.equal(maskCNPJ(input), expected);
+  }
+});
+
+test("ignora excesso e letras no dígito verificador", () => {
+  assert.equal(maskCNPJ("00.000.000/0001-919"), "00.000.000/0001-91");
+  assert.equal(maskCNPJ("00.000.000/0001-X9"), "00.000.000/0001-9");
+});
+
+test("extrai o CNPJ de um texto colado", () => {
+  assert.equal(cleanCNPJ("CNPJ: 00.000.000/0001-91"), "00000000000191");
+  assert.equal(cleanCNPJ("cnpj 00000000e08g12 "), "00000000E08G12");
+});
+
+test("formata só valores com cara de CNPJ", () => {
+  assert.equal(formatCNPJValue("00000000E08G12"), "00.000.000/E08G-12");
+  assert.equal(formatCNPJValue("00000000"), "00000000");
+  assert.equal(isCNPJLike("***111222**"), false);
+});
+
+test("calcula a idade no fuso local", () => {
+  const age = (start, now) => formatCompanyAge(start, new Date(now));
+  assert.equal(age("2026-01-01", "2026-12-31T12:00:00-03:00"), "Aberta há 11 meses");
+  assert.equal(age("2025-12-30", "2026-12-29T12:00:00-03:00"), "Aberta há 11 meses");
+  assert.equal(age("2025-12-29", "2026-12-29T00:30:00-03:00"), "Aberta há 1 ano");
+  assert.equal(age("2024-11-29", "2026-12-29T12:00:00-03:00"), "Aberta há 2 anos e 1 mês");
+  assert.equal(age("2026-12-20", "2026-12-29T12:00:00-03:00"), "Aberta há menos de 1 mês");
+  assert.equal(age("2027-01-01", "2026-12-29T12:00:00-03:00"), null);
+  assert.equal(formatCompanyAge(null), null);
+});
+
+test("descreve o período conforme a situação cadastral", () => {
+  const est = {
+    data_inicio_atividade: "2000-08-01",
+    data_situacao_cadastral: "2015-02-09",
+  };
+  const now = new Date("2026-12-29T12:00:00-03:00");
+  assert.equal(formatStatusPeriod(est, "Ativa", now), "Aberta há 26 anos e 4 meses");
+  assert.equal(formatStatusPeriod(est, "Baixada", now), "Baixada em 09/02/2015");
+  assert.equal(formatStatusPeriod(est, "Inapta", now), "Inapta desde 09/02/2015");
+  assert.equal(formatStatusPeriod({}, "Baixada", now), null);
+  assert.equal(isActiveStatus("Inativa"), false);
+});

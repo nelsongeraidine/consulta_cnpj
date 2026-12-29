@@ -1,4 +1,16 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useRef } from "react";
+import {
+  cleanCNPJ,
+  formatCNPJValue,
+  formatDateValue,
+  formatStatusPeriod,
+  isActiveStatus,
+  isCNPJLike,
+  isISODateString,
+  isValidCNPJ,
+  maskCNPJ,
+  onlyDigits,
+} from "./cnpj.js";
 
 // ───────────────────────── Ícones (SVG próprios, sem lib externa) ─────────────────────────
 const IconSearch = (p) => (
@@ -47,56 +59,10 @@ const IconFilePdf = (p) => (
 );
 
 // ───────────────────────── Helpers de formatação ─────────────────────────
-function onlyDigits(s) {
-  return (s || "").replace(/\D/g, "");
-}
-
-function maskCNPJ(raw) {
-  const d = onlyDigits(raw).slice(0, 14);
-  let out = d;
-  if (d.length > 2) out = d.slice(0, 2) + "." + d.slice(2);
-  if (d.length > 5) out = out.slice(0, 6) + "." + out.slice(6);
-  if (d.length > 8) out = out.slice(0, 10) + "/" + out.slice(10);
-  if (d.length > 12) out = out.slice(0, 15) + "-" + out.slice(15);
-  return out;
-}
-
-function formatCNPJValue(v) {
-  const d = onlyDigits(String(v));
-  if (d.length !== 14) return String(v);
-  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
-}
-
 function formatCEP(v) {
   const d = onlyDigits(String(v));
   if (d.length !== 8) return String(v);
   return `${d.slice(0, 5)}-${d.slice(5)}`;
-}
-
-function isISODateString(v) {
-  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}([ T].*)?$/.test(v);
-}
-
-function formatDateValue(v) {
-  const datePart = v.slice(0, 10);
-  const [y, m, d] = datePart.split("-");
-  if (!y || !m || !d) return v;
-  return `${d}/${m}/${y}`;
-}
-
-// Valida os dígitos verificadores do CNPJ (mod 11) — evita bater na API com
-// um número de 14 dígitos bem-formado mas inválido (typo comum do usuário).
-function isValidCNPJ(digits) {
-  if (digits.length !== 14 || /^(\d)\1{13}$/.test(digits)) return false;
-  const nums = digits.split("").map(Number);
-  const calcDigit = (base, weights) => {
-    const sum = base.reduce((acc, d, i) => acc + d * weights[i], 0);
-    const rest = sum % 11;
-    return rest < 2 ? 0 : 11 - rest;
-  };
-  const d1 = calcDigit(nums.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  const d2 = calcDigit(nums.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  return nums[12] === d1 && nums[13] === d2;
 }
 
 function isCapitalKey(key) {
@@ -107,28 +73,6 @@ function formatCurrencyBRL(n) {
   const num = Number(n);
   if (Number.isNaN(num)) return String(n);
   return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-// Calcula "há quanto tempo" a partir da data de início de atividade — um
-// detalhe que ninguém pediu explicitamente, mas que a API já entrega os
-// dados pra responder; o dossiê interpreta, não só lista.
-function formatCompanyAge(dateStr) {
-  if (!isISODateString(dateStr)) return null;
-  const start = new Date(dateStr.slice(0, 10));
-  const now = new Date();
-  if (Number.isNaN(start.getTime()) || start > now) return null;
-  let years = now.getFullYear() - start.getFullYear();
-  let months = now.getMonth() - start.getMonth();
-  if (now.getDate() < start.getDate()) months -= 1;
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
-  if (years === 0 && months === 0) return "Aberta este mês";
-  const parts = [];
-  if (years > 0) parts.push(`${years} ano${years > 1 ? "s" : ""}`);
-  if (months > 0) parts.push(`${months} ${months > 1 ? "meses" : "mês"}`);
-  return `Aberta há ${parts.join(" e ")}`;
 }
 
 function labelize(key) {
@@ -150,7 +94,7 @@ function formatLeaf(key, value) {
   }
   if (typeof value === "string") {
     const k = key.toLowerCase();
-    if (k.includes("cnpj") && onlyDigits(value).length === 14) {
+    if (k.includes("cnpj") && isCNPJLike(value)) {
       return { text: formatCNPJValue(value), mono: true };
     }
     if (k.includes("cep") && onlyDigits(value).length === 8) {
@@ -317,7 +261,7 @@ function buildSummary(data) {
     cnpj: cnpjRaw ? formatCNPJValue(cnpjRaw) : null,
     razaoSocial: data?.razao_social,
     fantasia: est.nome_fantasia || data?.nome_fantasia,
-    idade: formatCompanyAge(est.data_inicio_atividade),
+    periodo: formatStatusPeriod(est, situacao),
     situacao,
     cnae: est.atividade_principal?.descricao,
     endereco: endereco || null,
@@ -331,6 +275,25 @@ function buildSummary(data) {
 
 // ───────────────────────── App principal ─────────────────────────
 const THEME_KEY = "consulta-cnpj-theme";
+const REQUEST_TIMEOUT_MS = 15000;
+
+// O acesso ao localStorage lança exceção quando o navegador bloqueia dados do
+// site. Perder a preferência de tema é aceitável; derrubar a tela, não.
+function readTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) === "classic" ? "classic" : "violet";
+  } catch {
+    return "violet";
+  }
+}
+
+function saveTheme(theme) {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Sem persistência, o tema vale só para esta visita.
+  }
+}
 
 export default function App() {
   const [cnpjInput, setCnpjInput] = useState("");
@@ -342,22 +305,20 @@ export default function App() {
   // onde tentar de novo é ruído, não ajuda.
   const [errorRetryable, setErrorRetryable] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [theme, setTheme] = useState(() => {
-    if (typeof window === "undefined") return "violet";
-    return localStorage.getItem(THEME_KEY) === "classic" ? "classic" : "violet";
-  });
+  const [copyStatus, setCopyStatus] = useState(null); // null | "ok" | "error"
+  const [theme, setTheme] = useState(readTheme);
+  // Consulta em andamento. É ref, e não estado, porque dois Enter seguidos
+  // podem chegar antes do re-render que atualizaria `loading`.
+  const requestRef = useRef(null);
 
   const toggleTheme = () => {
-    setTheme((t) => {
-      const next = t === "violet" ? "classic" : "violet";
-      localStorage.setItem(THEME_KEY, next);
-      return next;
-    });
+    const next = theme === "violet" ? "classic" : "violet";
+    setTheme(next);
+    saveTheme(next);
   };
 
-  const digits = onlyDigits(cnpjInput);
-  const isValidLength = digits.length === 14;
+  const cnpj = cleanCNPJ(cnpjInput);
+  const isValidLength = cnpj.length === 14;
 
   const stats = useMemo(() => (data ? countLeaves(data) : null), [data]);
   const summary = useMemo(() => (data ? buildSummary(data) : null), [data]);
@@ -365,23 +326,34 @@ export default function App() {
   const handleInput = (e) => setCnpjInput(maskCNPJ(e.target.value));
 
   const handleConsultar = useCallback(async () => {
+    // Repetir durante a carga só gastaria o limite de 3 consultas por minuto.
+    if (requestRef.current) return;
     if (!isValidLength) {
-      setError("Informe um CNPJ completo (14 dígitos).");
+      setError("Informe um CNPJ completo (14 caracteres).");
       setErrorRetryable(false);
       return;
     }
-    if (!isValidCNPJ(digits)) {
-      setError("CNPJ inválido — confira os dígitos digitados.");
+    if (!isValidCNPJ(cnpj)) {
+      setError("CNPJ inválido. Confira os caracteres digitados.");
       setErrorRetryable(false);
       return;
     }
+    const controller = new AbortController();
+    requestRef.current = controller;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
     setLoading(true);
     setError(null);
     setErrorRetryable(false);
     setData(null);
     setShowRaw(false);
     try {
-      const res = await fetch(`https://publica.cnpj.ws/cnpj/${digits}`);
+      const res = await fetch(`https://publica.cnpj.ws/cnpj/${cnpj}`, {
+        signal: controller.signal,
+      });
       if (res.status === 429) {
         throw Object.assign(
           new Error("Limite da API pública atingido (3 consultas por minuto). Aguarde um instante e tente novamente."),
@@ -394,10 +366,28 @@ export default function App() {
       if (!res.ok) {
         throw Object.assign(new Error(`A API retornou um erro (HTTP ${res.status}).`), { retryable: true });
       }
-      const json = await res.json();
+      const json = await res.json().catch((err) => {
+        // Só corpo malformado vira esta mensagem; queda de rede ou
+        // cancelamento no meio da leitura seguem para o catch de fora.
+        if (!(err instanceof SyntaxError)) throw err;
+        return null;
+      });
+      if (!json || typeof json !== "object") {
+        throw Object.assign(
+          new Error("A API retornou uma resposta inesperada. Tente novamente em instantes."),
+          { retryable: true }
+        );
+      }
+      // "Limpar" pode ter cancelado no instante em que a leitura terminou.
+      if (controller.signal.aborted) return;
       setData(json);
     } catch (err) {
-      if (err instanceof TypeError) {
+      if (timedOut) {
+        setError("A API pública demorou demais para responder. Tente novamente.");
+        setErrorRetryable(true);
+      } else if (controller.signal.aborted) {
+        // Cancelado pelo "Limpar": não há erro a mostrar.
+      } else if (err instanceof TypeError) {
         setError("Não foi possível conectar à API pública. Verifique sua conexão ou tente novamente.");
         setErrorRetryable(true);
       } else {
@@ -405,9 +395,14 @@ export default function App() {
         setErrorRetryable(Boolean(err.retryable));
       }
     } finally {
-      setLoading(false);
+      clearTimeout(timer);
+      // Uma consulta cancelada não pode encerrar a carga da que veio depois.
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+      }
     }
-  }, [digits, isValidLength]);
+  }, [cnpj, isValidLength]);
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter") handleConsultar();
@@ -415,18 +410,25 @@ export default function App() {
 
   const handleCopy = async () => {
     if (!data) return;
-    await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+      setCopyStatus("ok");
+    } catch {
+      setCopyStatus("error");
+    }
+    setTimeout(() => setCopyStatus(null), 1800);
   };
 
   const handleClear = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setLoading(false);
     setCnpjInput("");
     setData(null);
     setError(null);
     setErrorRetryable(false);
     setShowRaw(false);
-    setCopied(false);
+    setCopyStatus(null);
   };
 
   // Exporta via diálogo de impressão nativo do navegador (o usuário escolhe
@@ -481,7 +483,10 @@ export default function App() {
                 onChange={handleInput}
                 onKeyDown={handleKeyDown}
                 placeholder="00.000.000/0000-00"
-                inputMode="numeric"
+                aria-label="CNPJ"
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
                 className="w-full bg-ink border border-support/25 rounded-full pl-9 pr-3 py-2.5 text-sm font-mono placeholder-lavender/30 focus:outline-none focus:ring-2 focus:ring-violet-mid/40 focus:border-violet-mid/60 transition"
               />
             </div>
@@ -514,7 +519,7 @@ export default function App() {
 
         {/* Erro */}
         {error && (
-          <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 flex items-start gap-2.5 animate-rise-in">
+          <div role="alert" className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 flex items-start gap-2.5 animate-rise-in">
             <IconAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <div className="min-w-0">
               <p className="text-sm text-rose-300">{error}</p>
@@ -581,14 +586,14 @@ export default function App() {
                   {summary.fantasia && (
                     <p className="text-sm text-lavender/60 mt-0.5">{summary.fantasia}</p>
                   )}
-                  {summary.idade && (
-                    <p className="text-xs text-support/70 font-mono mt-1">{summary.idade}</p>
+                  {summary.periodo && (
+                    <p className="text-xs text-support/70 font-mono mt-1">{summary.periodo}</p>
                   )}
                 </div>
                 {summary.situacao && (
                   <span
                     className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                      /ativ/i.test(summary.situacao)
+                      isActiveStatus(summary.situacao)
                         ? "bg-violet-mid/15 text-violet-light border border-violet-mid/40"
                         : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
                     }`}
@@ -624,12 +629,20 @@ export default function App() {
                   onClick={handleCopy}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-support/15 hover:bg-support/10 hover:-translate-y-0.5 active:scale-95 text-xs font-medium transition"
                 >
-                  {copied ? (
+                  {copyStatus === "ok" ? (
                     <IconCheck className="w-3.5 h-3.5 text-support animate-pop-in" />
+                  ) : copyStatus === "error" ? (
+                    <IconAlert className="w-3.5 h-3.5 text-rose-400" />
                   ) : (
                     <IconCopy className="w-3.5 h-3.5" />
                   )}
-                  {copied ? "Copiado!" : "Copiar JSON"}
+                  <span aria-live="polite">
+                    {copyStatus === "ok"
+                      ? "Copiado!"
+                      : copyStatus === "error"
+                        ? "Falha ao copiar"
+                        : "Copiar JSON"}
+                  </span>
                 </button>
                 <button
                   onClick={() => setShowRaw((s) => !s)}

@@ -10,7 +10,8 @@ adicionar no futuro, sem precisar de deploy.
 ## Funcionalidades
 
 - Máscara automática de CNPJ (`00.000.000/0000-00`) enquanto digita, com
-  validação do dígito verificador antes de consultar a API.
+  validação do dígito verificador antes de consultar a API. Aceita o CNPJ
+  alfanumérico, em vigor desde 31/07/2026.
 - Card de resumo: razão social, nome fantasia, tempo de atividade ("Aberta
   há X anos e Y meses"), situação cadastral (com destaque visual se
   ativa/inativa), CNAE, endereço, CEP, telefone, e-mail, inscrições
@@ -51,6 +52,12 @@ com o navegador já aberto.
 ```bash
 npm run build
 npm run preview
+```
+
+## Testes
+
+```bash
+npm test
 ```
 
 ## Stack

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Data de Atualização: 17-08-2026_Versão 1.06
+Data de Atualização: 29-12-2026_Versão 1.07
 
 ## Visão geral
 
@@ -11,7 +11,9 @@ novo quando a API adiciona campos.
 
 ## Arquitetura em uma página
 
-Tudo vive em `src/App.jsx` (sem roteamento, sem estado global):
+A UI vive em `src/App.jsx` (sem roteamento, sem estado global) e as funções
+puras de CNPJ e data em `src/cnpj.js`, separadas para serem testáveis com
+`node --test` (que não lê JSX), em `src/cnpj.test.js`:
 - Helpers de formatação (`maskCNPJ`, `formatCNPJValue`, `formatCEP`,
   `formatDateValue`, `formatCurrencyBRL`) — decidem o formato pelo **nome
   da chave** via regex, nunca por lista fixa de campos conhecidos.
@@ -21,16 +23,19 @@ Tudo vive em `src/App.jsx` (sem roteamento, sem estado global):
   e valores quebrando letra por letra em nesting profundo).
 - `buildSummary` — único trecho com conhecimento do shape específico da
   API `cnpj.ws`; é aqui que se ajusta se a API mudar nomes de campo. Inclui
-  `formatCompanyAge` (calcula "Aberta há X anos e Y meses" a partir de
-  `data_inicio_atividade`).
+  `formatStatusPeriod`: "Aberta há X anos e Y meses" só para empresa ativa;
+  nas demais, "Baixada em DD/MM/AAAA" ou "Inapta desde DD/MM/AAAA".
 - `isValidCNPJ` — valida os dígitos verificadores (mod 11) antes de bater
-  na API; evita HTTP 400 exposto ao usuário por CNPJ bem-formado mas
+  na API, em CNPJ numérico e alfanumérico (em vigor desde 31/07/2026: letras
+  nas 12 primeiras posições, valor = ASCII menos 48); evita HTTP 400 exposto ao usuário por CNPJ bem-formado mas
   inválido.
 - `App` — estado, fetch, e o tema (toggle violeta/clássico via
   `data-theme` + variáveis CSS em `src/index.css`, persistido em
   `localStorage`). Erros retryable (rede, 429, HTTP genérico) mostram botão
   "Tentar novamente"; erros de validação/404 não mostram (repetir não
-  ajudaria).
+  ajudaria). Só há uma consulta por vez: `requestRef` guarda o
+  `AbortController` em andamento, Enter repetido é ignorado, "Limpar"
+  cancela e há timeout de 15s.
 - Motion: `animate-rise-in` (entrada com fade+translateY, cascata de
   0/60/120ms nos três blocos do resultado) e `animate-pop-in` (confirmação
   pontual, ex. ícone de check ao copiar) em `src/index.css`. Ambos têm
@@ -59,8 +64,8 @@ do escopo" em @PRD.md sem antes confirmar com o usuário (ver regra 5).
    antes.
 3. Comentários em português. Comentários explicam o "porquê" do código,
    não o "o quê".
-4. Antes de criar arquivo novo além de `src/App.jsx`, `src/index.css` e
-   `src/main.jsx`, justifique por que ele precisa existir.
+4. Antes de criar arquivo novo além de `src/App.jsx`, `src/cnpj.js`,
+   `src/cnpj.test.js`, `src/index.css` e `src/main.jsx`, justifique por que ele precisa existir.
 5. Se uma feature pedida conflitar com @PRD.md, avise antes de implementar.
 6. Toda atualização do projeto deve ficar documentada com data e versão,
    no formato: `Data de Atualização: DD-MM-YYYY_Versão X.XX`.
@@ -81,6 +86,7 @@ do escopo" em @PRD.md sem antes confirmar com o usuário (ver regra 5).
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # build de produção em dist/
+npm test         # testes das funções de CNPJ e data
 ```
 
 No Windows, `validar-e-testar.bat` (raiz do projeto) faz os três passos
