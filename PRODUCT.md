@@ -61,8 +61,8 @@ API, sem que o time precise tocar no código.
   ou internacionalização (textos e formatos são pt-BR fixos) — decisões
   deliberadas de escopo, não lacunas.
 - Chamadas à API não funcionam dentro de preview de Artifact (CSP do
-  sandbox bloqueia fetch externo) — existe réplica separada fora de `src/`
-  com dado de exemplo só para essa visualização.
+  sandbox bloqueia fetch externo); para visualizar ali, usar dado de
+  exemplo mantido fora do projeto.
 
 ## Brand Commitments
 

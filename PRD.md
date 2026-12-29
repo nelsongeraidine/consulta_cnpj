@@ -130,9 +130,8 @@ usuários.
   ser vista nas ferramentas de desenvolvedor, e um CPF escrito dentro de
   outro campo (ex.: razão social de MEI) não é mascarado.
 - Chamadas à API não funcionam dentro do preview de Artifact do Claude (CSP
-  do sandbox bloqueia fetch para domínios externos) — por isso existe uma
-  réplica separada com dado de exemplo só para essa visualização (ver
-  `CLAUDE.md`).
+  do sandbox bloqueia fetch para domínios externos). Para visualizar
+  ali, é preciso usar dado de exemplo, mantido fora do projeto.
 
 ## Próximos passos (não implementados, ideias em aberto)
 

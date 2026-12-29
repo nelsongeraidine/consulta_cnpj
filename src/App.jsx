@@ -488,6 +488,8 @@ export default function App() {
                 onChange={handleInput}
                 onKeyDown={handleKeyDown}
                 placeholder="00.000.000/0000-00"
+                id="cnpj"
+                name="cnpj"
                 aria-label="CNPJ"
                 autoCapitalize="characters"
                 autoComplete="off"

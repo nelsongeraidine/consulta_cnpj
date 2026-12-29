@@ -89,7 +89,8 @@ com recarga sem cache. GPU: NVIDIA RTX 4050 Laptop.
   gerou tarefa de até 183 ms.
 - **Recurso bloqueante:** só o CSS (5 kB com gzip); cerca de 0,47 s de ganho
   estimado no LCP do celular se fosse embutido no HTML.
-- **Console:** nenhum erro; um aviso de campo sem `id` ou `name`.
+- **Console:** nenhum erro; um aviso de campo sem `id` ou `name`, corrigido na
+  versão 1.08.
 - **Memória:** sem vazamento em 10 repetições de consultar e limpar (heap de
   3.476 para 3.533 kB, sem elementos retidos).
 
