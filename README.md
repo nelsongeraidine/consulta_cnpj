@@ -10,7 +10,8 @@ adicionar no futuro, sem precisar de deploy.
 ## Funcionalidades
 
 - Máscara automática de CNPJ (`00.000.000/0000-00`) enquanto digita, com
-  validação do dígito verificador antes de consultar a API.
+  validação do dígito verificador antes de consultar a API. Aceita o CNPJ
+  alfanumérico, em vigor desde 31/07/2026.
 - Card de resumo: razão social, nome fantasia, tempo de atividade ("Aberta
   há X anos e Y meses"), situação cadastral (com destaque visual se
   ativa/inativa), CNAE, endereço, CEP, telefone, e-mail, inscrições
@@ -53,6 +54,12 @@ npm run build
 npm run preview
 ```
 
+## Testes
+
+```bash
+npm test
+```
+
 ## Stack
 
 - [Vite](https://vite.dev/) + React 19
@@ -60,6 +67,31 @@ npm run preview
 - Sem backend — consome `https://publica.cnpj.ws/cnpj/{cnpj}`
   ([publica.cnpj.ws](https://publica.cnpj.ws), API pública e gratuita)
   diretamente do navegador
+
+## Performance
+
+Data de Atualização: 29-12-2026_Versão 1.07
+
+Medido com Chrome DevTools no build de produção local (`npm run preview`),
+com recarga sem cache. GPU: NVIDIA RTX 4050 Laptop.
+
+| Métrica | Meta | Desktop, sem limitação | Celular, CPU 4x e Slow 4G (3 medições) |
+|---|---|---|---|
+| LCP | até 2,5 s | 0,20 s | 2,15 a 2,22 s |
+| CLS | até 0,1 | 0,00 | 0,01 |
+| Maior tarefa | até 200 ms | 63 ms | **286 a 330 ms (fora da meta)** |
+| Bloqueio total | sem meta | 13 ms | 345 a 377 ms |
+
+- **Tarefa fora da meta:** é o primeiro cálculo de layout da página (252 a
+  294 ms com a CPU 4x mais lenta). Trocar as fontes de reserva não mudou o
+  resultado; a causa exata não foi identificada.
+- **Consulta no celular:** resultado com 55 sócios (cerca de 3.500 elementos)
+  gerou tarefa de até 183 ms.
+- **Recurso bloqueante:** só o CSS (5 kB com gzip); cerca de 0,47 s de ganho
+  estimado no LCP do celular se fosse embutido no HTML.
+- **Console:** nenhum erro; um aviso de campo sem `id` ou `name`.
+- **Memória:** sem vazamento em 10 repetições de consultar e limpar (heap de
+  3.476 para 3.533 kB, sem elementos retidos).
 
 ## Documentação do projeto
 

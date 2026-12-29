@@ -1,6 +1,6 @@
 # PRD — Consulta de CNPJ
 
-Data de Atualização: 17-08-2026_Versão 1.06
+Data de Atualização: 29-12-2026_Versão 1.07
 
 ## Problema
 
@@ -34,40 +34,46 @@ usuários.
 ### Dentro do escopo (v1 — implementado)
 
 - Campo de CNPJ com máscara automática (`00.000.000/0000-00`) enquanto o
-  usuário digita.
-- Botão "Consultar" habilitado só com os 14 dígitos completos; também
+  usuário digita. Aceita o CNPJ alfanumérico, em vigor desde 31/07/2026
+  (ex.: `00.000.000/E08G-12`), e extrai o número de um texto colado.
+- Botão "Consultar" habilitado só com os 14 caracteres completos; também
   dispara com Enter.
 - Validação do dígito verificador do CNPJ (mod 11) antes de chamar a API —
-  CNPJ bem-formado mas inválido mostra "CNPJ inválido — confira os dígitos
-  digitados" sem round-trip de rede.
+  CNPJ bem-formado mas inválido mostra "CNPJ inválido. Confira os caracteres
+  digitados." sem round-trip de rede.
 - Busca em `GET https://publica.cnpj.ws/cnpj/{cnpj}` (API pública, sem
   autenticação, sem chave, sem backend próprio).
 - Estados de UI: carregando (skeleton que espelha a forma real do
   resultado — resumo, badge, grade de campos, barra de ações, dados
   completos), erro (com mensagens específicas para 429/limite de taxa,
   404/não encontrado, outros erros HTTP e falha de rede — erros
-  potencialmente transitórios mostram botão "Tentar novamente"), vazio
+  potencialmente transitórios, incluindo timeout de 15s e resposta que não
+  é JSON, mostram botão "Tentar novamente"), vazio
   (antes da primeira busca), e resultado.
 - Card de resumo com: CNPJ, razão social, nome fantasia, tempo de atividade
-  ("Aberta há X anos e Y meses", calculado a partir da data de início),
+  ("Aberta há X anos e Y meses" se ativa; "Baixada em DD/MM/AAAA" ou
+  "Inapta desde DD/MM/AAAA" nas demais situações),
   situação cadastral (com destaque visual se ativa/inativa), CNAE
   principal, cidade/UF, endereço, CEP, telefone, e-mail, quantidade de
   inscrições estaduais.
 - Formatação automática por tipo/nome de campo, aplicada a qualquer campo
   presente no JSON (não só aos do resumo):
-  - Qualquer campo com "cnpj" no nome e 14 dígitos → `00.000.000/0000-00`.
+  - Qualquer campo com "cnpj" no nome e formato de CNPJ → `00.000.000/0000-00`.
   - Qualquer campo com "cep" no nome e 8 dígitos → `00000-000`.
   - Qualquer campo com "capital" no nome → moeda BRL.
   - Strings em formato de data ISO (`AAAA-MM-DD...`) → `DD/MM/AAAA`.
   - Booleanos → "Sim"/"Não" com badge colorido.
   - Valores nulos/vazios → "—".
+- CPF completo devolvido pela API é mascarado (`***456789**`) antes de ser
+  exibido, em qualquer campo com "cpf" no nome. Vale para tela, PDF, JSON
+  bruto e cópia, que nesses campos deixam de ser idênticos à resposta da API.
 - Renderização recursiva de qualquer estrutura: objetos aninhados,
   arrays de valores simples (chips), arrays de objetos (cards numerados,
   ex. "Sócios #1", "Sócios #2").
 - Contador "X / Y campos preenchidos" (conta todos os campos folha do JSON
   retornado, recursivamente).
 - Botão "Copiar JSON" (copia o JSON completo formatado para a área de
-  transferência).
+  transferência; avisa no próprio botão se o navegador recusar).
 - Botão "Ver JSON bruto" (mostra/esconde o JSON completo em `<pre>`).
 - Botão de alternância de tema (canto superior direito): troca entre a
   paleta atual (violeta/lavanda, baseada em `DESIGN.md`) e a paleta clássica
@@ -75,7 +81,7 @@ usuários.
   `localStorage`. Ambas são temas escuros — a troca é só de paleta de cor,
   não estrutura, tipografia ou espaçamento.
 - Botão "Limpar" (ao lado do "Consultar"): reseta o campo de busca, o
-  resultado e qualquer erro exibido, voltando ao estado inicial vazio.
+  resultado e qualquer erro exibido, cancela consulta em andamento, voltando ao estado inicial vazio.
 - Botão "Exportar PDF" (na barra de ações, só aparece com resultado
   carregado): abre o diálogo de impressão nativo do navegador
   (`window.print()`) com um layout ajustado — sem barra de busca, sem
@@ -95,7 +101,8 @@ usuários.
 - Sem modo claro — as duas paletas disponíveis são escuras; a interface
   nunca usa fundo claro, como identidade visual fixa.
 - Sem internacionalização — textos e formatos (moeda, data) são pt-BR.
-- Sem testes automatizados definidos ainda (ver "Próximos passos").
+- Sem testes automatizados de interface; só as funções de CNPJ e data têm
+  testes (`npm test`).
 
 ## Requisitos não-funcionais
 
@@ -105,6 +112,8 @@ usuários.
   um campo novo amanhã, ele deve aparecer automaticamente na seção "Todos os
   dados retornados" sem precisar de deploy — só entra no card de resumo
   curado se alguém decidir adicionar ali explicitamente.
+- **Deploy contínuo**: a Vercel publica em produção cada commit na `main` e
+  gera um preview para cada pull request.
 - **Sem dependências de UI pesadas**: ícones são SVG inline, sem lib de
   ícones; sem lib de componentes.
 
@@ -113,6 +122,9 @@ usuários.
 - A API pública `cnpj.ws` tem limite de taxa (a UI já trata o erro 429 com
   mensagem específica e botão "Tentar novamente"; não há retry automático
   nem fila).
+- A máscara de CPF é aplicada no navegador: a resposta original ainda pode
+  ser vista nas ferramentas de desenvolvedor, e um CPF escrito dentro de
+  outro campo (ex.: razão social de MEI) não é mascarado.
 - Chamadas à API não funcionam dentro do preview de Artifact do Claude (CSP
   do sandbox bloqueia fetch para domínios externos) — por isso existe uma
   réplica separada com dado de exemplo só para essa visualização (ver
@@ -120,7 +132,6 @@ usuários.
 
 ## Próximos passos (não implementados, ideias em aberto)
 
-- Testes automatizados (unitários para os helpers de formatação, pelo menos).
-- Deploy contínuo via Vercel a partir do repositório Git.
+- Testes automatizados de interface (consulta, erros, limpar).
 - Eventual cache local (localStorage) do último CNPJ consultado, se o uso
   real mostrar que isso ajuda.
