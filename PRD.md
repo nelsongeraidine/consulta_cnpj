@@ -109,6 +109,8 @@ usuários.
   um campo novo amanhã, ele deve aparecer automaticamente na seção "Todos os
   dados retornados" sem precisar de deploy — só entra no card de resumo
   curado se alguém decidir adicionar ali explicitamente.
+- **Deploy contínuo**: a Vercel publica em produção cada commit na `main` e
+  gera um preview para cada pull request.
 - **Sem dependências de UI pesadas**: ícones são SVG inline, sem lib de
   ícones; sem lib de componentes.
 
@@ -125,6 +127,5 @@ usuários.
 ## Próximos passos (não implementados, ideias em aberto)
 
 - Testes automatizados de interface (consulta, erros, limpar).
-- Deploy contínuo via Vercel a partir do repositório Git.
 - Eventual cache local (localStorage) do último CNPJ consultado, se o uso
   real mostrar que isso ajuda.

@@ -45,9 +45,8 @@ API, sem que o time precise tocar no código.
   fila.
 - Export para PDF via `window.print()` nativo (sem lib), com CSS
   `@media print` dedicado.
-- Não há ambiente de staging/produção definido além de rodar localmente
-  (`npm run dev`) — ver "Próximos passos" em @PRD.md para deploy futuro via
-  Vercel (não implementado).
+- Publicado na Vercel: cada commit na `main` vai para produção e cada pull
+  request ganha um preview.
 
 ## Capabilities and Constraints
 
